@@ -15,6 +15,7 @@
     "email": "^0.2.7",
     "mongoose": "^9.13.4",
     "next": "16.5.1",
+    "next-auth": "^4.24.15",
     "react": "^19.3.1",
     "react-dom": "19.3.1",
     "react-email": "^6.11.20",
