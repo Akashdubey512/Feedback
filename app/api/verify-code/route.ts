@@ -78,7 +78,6 @@ export async function POST(req: Request){
 
         if(isCodeValid && isCodeNotExpired){
             user.isVerified = true;
-            user.verifyCode = "";
             user.verifyCodeExpiration = new Date(0);
             await user.save();
 

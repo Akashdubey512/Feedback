@@ -19,7 +19,6 @@ export async function GET(req: Request) {
         }
         //zod validation
         const result = usernameQuerySchema.safeParse(queryparam);
-        console.log("result", result);//Todo: remove
         if(!result.success){
             const usernameErrors = result.error.format()
             .username?._errors||[];
