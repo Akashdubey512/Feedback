@@ -13,7 +13,7 @@ export async function sendVerificationEmail(
   try{
 
     await resend.emails.send({
-      from: "onboarding@resend.dev",
+      from: "Foodview <noreply@foodview.in>",
       to: email,
       subject: "Verify your email",
       react: verificationEmail({ username, otp:verifyCode })
