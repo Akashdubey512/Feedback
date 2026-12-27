@@ -1,0 +1,17 @@
+[
+  {
+    "title": "Message from Alex",
+    "content": "Your last presentation was really clear and well paced.",
+    "received": "2 hours ago"
+  },
+  {
+    "title": "Anonymous feedback",
+    "content": "It would help to share meeting notes a little sooner.",
+    "received": "1 day ago"
+  },
+  {
+    "title": "Message from Priya",
+    "content": "Thanks for helping me debug that issue yesterday!",
+    "received": "3 days ago"
+  }
+]

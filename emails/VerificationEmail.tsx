@@ -1,14 +1,16 @@
 import {
   Html,
   Head,
-  Font,
-  Preview,
-  Heading,
-  Row,
+  Body,
+  Container,
   Section,
   Text,
   Button,
-} from '@react-email/components';
+  Font,
+  Preview,
+  Row,
+  Heading,
+} from 'react-email';
 
 interface VerificationEmailProps {
   username: string;
