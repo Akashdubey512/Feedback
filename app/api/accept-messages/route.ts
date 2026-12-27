@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "../auth/[...nextauth]/options"
 import {User} from "next-auth"
 
-export async function Post(req:Request){
+export async function POST(req:Request){
 await dbConnect();
    const session= await getServerSession(authOptions)
    const user :User = session?.user as User;
@@ -22,7 +22,7 @@ try{
 
    const updatedUser = await UserModel.findByIdAndUpdate(
       userId,
-      {isacceptingMessages:acceptMessages},
+      {isAcceptingMessages:acceptMessages},
       {new:true}
    )
    if(!updatedUser){
@@ -34,13 +34,13 @@ try{
    return Response.json({
          success:true,
          message:"messages acceptance status updated",
-         updatedUser
+         isAcceptingMessages:acceptMessages
       },{status:200})
 }catch(error){
    console.error("failed to update user status to accept messages")
    return Response.json({
          success:false,
-         message:"Internal server error"
+         message:"Internal server error",
       },{status:500})
 }
 }
@@ -70,8 +70,8 @@ export async function GET(req:Request){
       }
       return Response.json({
             success:true,
-            isacceptingMessages:foundUser.isacceptingMessages,
-            message:"user not found"
+            isAcceptingMessages:foundUser.isAcceptingMessages,
+            message:"Message setting fetched"
          },{status:200})
 
    } catch (error) {

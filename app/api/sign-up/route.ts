@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
                     email,
                     password:hashedPassword,
                     messages: [],
-                    isacceptingMessages: true,
+                    isAcceptingMessages: true,
                     verifyCode,
                     verifyCodeExpiration: expiryDate,
                     isVerified:false,

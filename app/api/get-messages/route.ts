@@ -6,7 +6,7 @@ import {User} from "next-auth"
 import mongoose from "mongoose";
 
 
-export async function get(req:Request){
+export async function GET(req:Request){
     await dbConnect();
     const session= await getServerSession(authOptions)
    const user :User = session?.user as User;
@@ -32,7 +32,7 @@ export async function get(req:Request){
             $group:{_id:'$_id',messages:{$push:'$messages'}}
         }
     ])
-       if(!user||user.length===0){
+       if(!user){
       return Response.json({
          success:false,
          message:"User not found"
@@ -41,7 +41,7 @@ export async function get(req:Request){
 
       return Response.json({
          success:true,
-         messages:user[0].messages
+         messages:user[0]?.messages
       },{status:200})
    
    } catch (error) {

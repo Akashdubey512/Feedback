@@ -21,7 +21,7 @@ export async function POST(req:Request){
             )
         }
         // is user accepting the messages
-        if(!user.isacceptingMessages){
+        if(!user.isAcceptingMessages){
             return Response.json({
          success:false,
          message:"User is not accepting message"

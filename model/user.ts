@@ -23,7 +23,7 @@ export interface User  extends Document {
     email:string;
     password:string;
     messages: message[];
-    isacceptingMessages: boolean;
+    isAcceptingMessages: boolean;
     verifyCode:string;
     verifyCodeExpiration: Date;
     isVerified: boolean;
@@ -45,7 +45,7 @@ const userSchema: Schema<User> = new Schema({
         required: true,
     },
     messages:[messageSchema],
-    isacceptingMessages:{
+    isAcceptingMessages:{
         type:Boolean,
         required: true,
     },
