@@ -2,7 +2,6 @@ import { streamText } from 'ai';
 import { groq } from '@ai-sdk/groq';
 import { NextResponse } from 'next/server';
 
-export const runtime = 'edge';
 
 export async function POST(req: Request) {
   try {
