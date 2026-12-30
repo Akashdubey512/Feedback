@@ -9,7 +9,7 @@ import mongoose from "mongoose";
 
 export async function POST(req:Request){
     await dbConnect();
-   const [username,content] = await req.json();
+   const {username,content} = await req.json();
    try {
         const user =await UserModel.findOne({username});
         if(!user){

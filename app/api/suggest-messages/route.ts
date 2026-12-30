@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       prompt,
       maxOutputTokens: 400,
     });
-    
+    console.log("messages")
 
     return result.toTextStreamResponse();
 
