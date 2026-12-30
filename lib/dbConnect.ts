@@ -12,8 +12,13 @@ export const dbConnect = async (): Promise<void> => {
         console.log("Already connected to database");
         return;
     }
+    const mongoUri = process.env.MONGODB_URI;
+    if (!mongoUri) {
+        throw new Error("Missing MONGODB_URI environment variable");
+    }
+
     try{
-        const db = await mongoose.connect(process.env.MONGODB_URI as string||' ')
+        const db = await mongoose.connect(mongoUri)
 
         connection.isConnected = db.connections[0].readyState;
 
@@ -21,7 +26,7 @@ export const dbConnect = async (): Promise<void> => {
 
     }catch(error){
         console.error("Error connecting to database:", error);
-        process.exit(1);
+        throw error;
     }
 
 

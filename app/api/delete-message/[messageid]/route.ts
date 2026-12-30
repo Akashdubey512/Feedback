@@ -7,18 +7,20 @@ import mongoose, { isValidObjectId } from "mongoose";
 
 
 
-export async function DELETE(req:Request,{params}:{params:{messageid:string}}){
-    const messageid=params.messageid
+export async function DELETE(
+    req:Request,
+    {params}:{params:Promise<{messageid:string}>}
+){
+    const { messageid } = await params;
     const session= await getServerSession(authOptions)
     const user :User = session?.user as User;
-    const userId = new mongoose.Types.ObjectId(user._id);
     
-       if(!session||!session.user){
-          return Response.json({
-             success:false,
-             message:"Not Authenticated"
-          },{status:401})
-       }
+    if(!session||!session.user){
+       return Response.json({
+          success:false,
+          message:"Not Authenticated"
+       },{status:401})
+    }
     if(!isValidObjectId(messageid)){
        return Response.json({
             success:false,
@@ -52,7 +54,7 @@ export async function DELETE(req:Request,{params}:{params:{messageid:string}}){
     } catch (error) {
       console.error("Error in deleting message",error)
          return Response.json({
-            success:true,
+            success:false,
             message:"Internal server error"}
          ,
          {status:500}
