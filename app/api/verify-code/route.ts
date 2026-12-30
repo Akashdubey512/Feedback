@@ -3,12 +3,24 @@ import UserModel from "@/model/user";
 import {z} from "zod";
 import {verifySchema} from "@/schemas/verifySchema";
 import { usernameValidation } from "@/schemas/signUpSchema";
+import {
+    checkRateLimit,
+    enforceRateLimit,
+    verifyCodeLimiter,
+} from "@/lib/rateLimiter";
 
 const usernameQuerySchema = z.object({
     username:usernameValidation
 })
 
 export async function POST(req: Request){
+    // First limit by client IP before parsing/DB work.
+    // Fail closed so a Redis outage can't reopen 6-digit OTP brute-forcing.
+    const ipLimitResponse = await enforceRateLimit(req, verifyCodeLimiter, {
+        failClosed: true,
+    });
+    if (ipLimitResponse) return ipLimitResponse;
+
     await dbConnect();
 
     try{
@@ -48,6 +60,14 @@ export async function POST(req: Request){
         }
         const {username}= resultUsername.data;
         const {code} = resultVerifyCode.data;
+
+        // Also limit per username so rotating IPs cannot brute-force one account's 6-digit OTP.
+        const { response: userLimitResponse } = await checkRateLimit(
+            verifyCodeLimiter,
+            `username:${username.toLowerCase()}`,
+            { failClosed: true }
+        );
+        if (userLimitResponse) return userLimitResponse;
         
 
         const user = await UserModel.findOne({

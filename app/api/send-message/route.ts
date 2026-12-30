@@ -5,9 +5,16 @@ import { authOptions } from "../auth/[...nextauth]/options"
 import {User} from "next-auth"
 import { message } from "@/model/user";
 import mongoose from "mongoose";
-
+import { enforceRateLimit, sendMessageLimiter } from "@/lib/rateLimiter";
 
 export async function POST(req:Request){
+
+    // Rate limit by client IP before hitting MongoDB.
+    // Fails open on Redis blips so users aren't blocked from submitting feedback.
+    const rateLimitResponse = await enforceRateLimit(req, sendMessageLimiter);
+    if (rateLimitResponse) return rateLimitResponse;
+
+
     await dbConnect();
    const {username,content} = await req.json();
    try {

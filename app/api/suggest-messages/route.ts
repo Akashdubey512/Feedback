@@ -1,9 +1,15 @@
 import { streamText } from 'ai';
 import { groq } from '@ai-sdk/groq';
 import { NextResponse } from 'next/server';
+import { enforceRateLimit, suggestMessagesLimiter } from '@/lib/rateLimiter';
 
 
 export async function POST(req: Request) {
+
+  // Rate limit by client IP before calling the Groq LLM API.
+  const rateLimitResponse = await enforceRateLimit(req, suggestMessagesLimiter);
+  if (rateLimitResponse) return rateLimitResponse;
+
   try {
     const prompt =
       `Create a list of three open-ended and 

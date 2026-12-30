@@ -3,6 +3,11 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import {dbConnect} from "@/lib/dbConnect";
 import UserModel from "@/model/user";
+import {
+    checkRateLimit,
+    getClientIp,
+    signInLimiter,
+} from "@/lib/rateLimiter";
 
 export const authOptions: NextAuthOptions = {
 
@@ -15,6 +20,22 @@ export const authOptions: NextAuthOptions = {
                 password:{label:"Password", type:"password"}
         },
         async authorize(credentials: any, req: any):Promise<any> {
+            // Rate limit sign-in by both IP and identifier before DB lookup / bcrypt.compare.
+            // Fails closed so a Redis outage cannot reopen credential brute-forcing.
+            const ip = getClientIp(req?.headers);
+            const normalizedIdentifier =
+                credentials?.identifier?.trim().toLowerCase() || "unknown";
+            const { allowed, errorMessage } = await checkRateLimit(
+                signInLimiter,
+                `${ip}:${normalizedIdentifier}`,
+                { failClosed: true }
+            );
+            if (!allowed) {
+                throw new Error(
+                    errorMessage ?? "Too many login attempts. Try again later."
+                );
+            }
+
             await dbConnect();
             try{
                 const user = await UserModel.findOne({

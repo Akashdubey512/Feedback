@@ -2,9 +2,14 @@ import {dbConnect} from "@/lib/dbConnect";
 import UserModel from "@/model/user";
 import { sendVerificationEmail } from "@/helpers/sendVerificationEmail";
 import bcrypt from "bcryptjs";
+import { enforceRateLimit, signUpLimiter } from "@/lib/rateLimiter";
 
 
 export async function POST(request: Request): Promise<Response> {
+
+    // Rate limit by client IP before DB queries and Resend email sends.
+    const rateLimitResponse = await enforceRateLimit(request, signUpLimiter);
+    if (rateLimitResponse) return rateLimitResponse;
 
     await dbConnect();
 
