@@ -1,157 +1,166 @@
-'use client'
-import { zodResolver } from "@hookform/resolvers/zod"
-import { Field } from "@/components/ui/field"
-import { FieldGroup, FieldLabel,FieldError, FieldDescription} from "@/components/ui/field"
-import { Controller,useForm } from "react-hook-form"
-import { Input } from "@/components/ui/input"
-import * as z from "zod"
-import {useState } from "react"
-import { toast } from "@/components/ui/toast"
-import { useRouter } from "next/navigation"
-import { signInSchema } from "@/schemas/signInSchema"
-import { Loader2 } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { signIn } from "next-auth/react"
+'use client';
 
+import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2 } from 'lucide-react';
+import { signIn } from 'next-auth/react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import * as z from 'zod';
 
-const page = () =>{
-  const [isSubmitting,setIsSubmitting] = useState(false)
+import { Button } from '@/components/ui/button';
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { toast } from '@/components/ui/toast';
+import { signInSchema } from '@/schemas/signInSchema';
+
+const SignInPage = () => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
 
-  const form =useForm<z.infer<typeof signInSchema>>({
-    resolver:zodResolver(signInSchema)
-  })
+  const form = useForm<z.infer<typeof signInSchema>>({
+    resolver: zodResolver(signInSchema),
+    // FIX: Provide defaultValues so inputs stay controlled from initial render
+    defaultValues: {
+      identifier: '',
+      password: '',
+    },
+  });
 
- 
-  const onSubmit = async(data:z.infer<typeof signInSchema>)=>{
-       const result =  await signIn('credentials',{
-            redirect:false,
-            identifier:data.identifier,
-            password:data.password
-        }
-        )
-        if(result?.error){
-          toast.add({
-            title:"Login failed",
-            description:"Incorrect username or password",
-            type:"error"
-          }
-          )
-        }
-        if(result?.url){
-          router.replace('/dashboard')
-        }
-        
+  const onSubmit = async (data: z.infer<typeof signInSchema>) => {
+    // FIX: Toggle loading state during sign-in to show spinner and prevent duplicate submits
+    setIsSubmitting(true);
+    try {
+      const result = await signIn('credentials', {
+        redirect: false,
+        identifier: data.identifier,
+        password: data.password,
+      });
+
+      if (result?.error) {
+        toast.add({
+          title: 'Login failed',
+          description:
+            result.error === 'CredentialsSignin'
+              ? 'Incorrect username or password'
+              : result.error,
+          type: 'error',
+        });
+        return;
+      }
+
+      if (result?.url) {
+        router.replace('/dashboard');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-  
+  };
 
-return (
-  <div className="flex min-h-screen items-center justify-center bg-gray-800 px-4 py-8">
-    <div className="w-full max-w-md space-y-8 rounded-lg bg-white p-8 shadow-md">
-
-      {/* Header */}
-      <div className="text-center">
-        <h1 className="mb-6 text-4xl font-extrabold tracking-tight lg:text-5xl">
-          Join True Feedback
-        </h1>
-        <p className="mb-4 text-gray-600">
-          Sign in to start your anonymous adventure
-        </p>
-      </div>
-
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-6"
-      >
-        <FieldGroup>
-
-          {/* Username or email*/}
-          <Controller
-            name="identifier"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="username">
-                  Username or email
-                </FieldLabel>
-
-                <Input
-                  {...field}
-                  id="username"
-                  aria-invalid={fieldState.invalid}
-                  onChange={(e) => {
-                    field.onChange(e);
-                  }}
-                />
-
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-
-          {/* Password */}
-          <Controller
-            name="password"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="password">
-                  Password
-                </FieldLabel>
-
-                <Input
-                  {...field}
-                  id="password"
-                  type="password"
-                  placeholder="password"
-                  aria-invalid={fieldState.invalid}
-                />
-
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-
-        </FieldGroup>
-
-        {/* Submit */}
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={isSubmitting}
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <div className="w-full max-w-sm space-y-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Please wait
-            </>
-          ) : (
-            "Sign In"
-          )}
-        </Button>
-      </form>
-      {/* Sign up */}
-      <div className="mt-4 text-center">
-        <p className="text-sm text-gray-600">
-          Not have an account{" "}
-          <Link
-            href="/sign-up"
-            className="font-medium text-blue-600 hover:text-blue-800"
-          >
-            Sign up
-          </Link>
-        </p>
+          <span className="flex size-8 items-center justify-center rounded-sm bg-primary text-xs font-extrabold text-primary-foreground">
+            TF
+          </span>
+          <span>True Feedback</span>
+        </Link>
+
+        <div className="border border-border border-t-4 border-t-primary bg-white p-7">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Sign in
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Open your private feedback inbox.
+            </p>
+          </div>
+
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            <FieldGroup>
+              <Controller
+                name="identifier"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="identifier">
+                      Username or email
+                    </FieldLabel>
+                    <Input
+                      {...field}
+                      id="identifier"
+                      placeholder="you@example.com"
+                      className="h-10 bg-background"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+
+              <Controller
+                name="password"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="password">Password</FieldLabel>
+                    <Input
+                      {...field}
+                      id="password"
+                      type="password"
+                      placeholder="Enter your password"
+                      className="h-10 bg-background"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+            </FieldGroup>
+
+            <Button
+              type="submit"
+              className="h-10 w-full bg-foreground font-semibold text-white hover:bg-foreground/90"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                'Sign in'
+              )}
+            </Button>
+          </form>
+
+          <p className="mt-6 border-t border-border pt-4 text-center text-sm text-muted-foreground">
+            New here?{' '}
+            <Link
+              href="/sign-up"
+              className="font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4 hover:bg-accent"
+            >
+              Create an account
+            </Link>
+          </p>
+        </div>
       </div>
-
     </div>
-  </div>
-);
+  );
+};
 
-}
-
-export default page
+export default SignInPage;

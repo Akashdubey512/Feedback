@@ -1,24 +1,16 @@
-
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import axios, { AxiosError } from 'axios';
-import { Loader2 } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { useCompletion } from '@ai-sdk/react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import * as z from 'zod';
 
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   Field,
   FieldError,
@@ -26,15 +18,16 @@ import {
   FieldLabel,
 } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
-
 import { ApiResponse } from '@/types/ApiResponse';
-import  {messageSchema}  from '@/schemas/messageSchem';
+import { messageSchema } from '@/schemas/messageSchem';
 import { toast } from '@/components/ui/toast';
 
 const specialChar = '||';
 
 const parseStringMessages = (messageString: string): string[] => {
   return messageString
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
     .split(specialChar)
     .map((message) => message.trim())
     .filter(Boolean);
@@ -45,7 +38,9 @@ const initialMessageString =
 
 function SendMessageContent() {
   const params = useParams();
-  const username = params.username;
+  const username = Array.isArray(params.username)
+    ? params.username[0]
+    : (params.username ?? '');
 
   const [isLoading, setIsLoading] = useState(false);
 
@@ -67,7 +62,8 @@ function SendMessageContent() {
     },
   });
 
-  const messageContent = form.watch('content');
+  const messageContent = form.watch('content') ?? '';
+  const suggestedMessages = parseStringMessages(completion);
 
   const handleMessageClick = (message: string) => {
     form.setValue('content', message, {
@@ -78,30 +74,24 @@ function SendMessageContent() {
 
   const onSubmit = async (data: z.infer<typeof messageSchema>) => {
     setIsLoading(true);
-
     try {
-      const response = await axios.post<ApiResponse>(
-        '/api/send-message',
-        {
-          ...data,
-          username,
-        }
-      );
+      const response = await axios.post<ApiResponse>('/api/send-message', {
+        ...data,
+        username,
+      });
 
       toast.add({
-        title: response.data.message,
-        type: 'default',
+        title: response.data.message || 'Message sent',
+        type: 'success',
       });
 
       form.reset();
     } catch (error) {
       const axiosError = error as AxiosError<ApiResponse>;
-
       toast.add({
         title: 'Error',
         description:
-          axiosError.response?.data?.message ??
-          'Failed to send message',
+          axiosError.response?.data?.message ?? 'Failed to send message',
         type: 'error',
       });
     } finally {
@@ -110,151 +100,207 @@ function SendMessageContent() {
   };
 
   const fetchSuggestedMessages = async () => {
-  try {
-    await complete('');
-  } catch (error) {
-    console.error('Error fetching messages:', error);
-  }
-  
-};
+    try {
+      await complete('');
+    } catch (err) {
+      console.error('Error fetching messages:', err);
+    }
+  };
 
   return (
-    <div className="container mx-auto my-8 max-w-4xl rounded-lg bg-background p-6">
-
-      <h1 className="mb-6 text-center text-4xl font-bold">
-        Public Profile Link
-      </h1>
-
-      {/* Send Message Form */}
-
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-6"
-      >
-        <FieldGroup>
-          <Controller
-            name="content"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="message-content">
-                  Send Anonymous Message to @{username}
-                </FieldLabel>
-
-                <Textarea
-                  {...field}
-                  id="message-content"
-                  placeholder="Write your anonymous message here"
-                  className="min-h-32 resize-none"
-                  aria-invalid={fieldState.invalid}
-                />
-
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-        </FieldGroup>
-
-        <div className="flex justify-center">
-          <Button
-            type="submit"
-            disabled={isLoading || !messageContent?.trim()}
+    <div className="flex min-h-screen flex-col">
+      {/* Minimal Header */}
+      <header className="border-b border-border bg-white">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
+          <Link
+            href="/"
+            className="flex items-center gap-2 text-sm font-semibold text-foreground"
           >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Please wait
-              </>
-            ) : (
-              'Send It'
-            )}
-          </Button>
+            <span className="flex size-7 items-center justify-center rounded-sm bg-primary text-[11px] font-extrabold text-primary-foreground">
+              TF
+            </span>
+            <span>True Feedback</span>
+          </Link>
+
+          <Link
+            href="/sign-up"
+            className="text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            Create your own link
+          </Link>
         </div>
-      </form>
+      </header>
 
-      {/* AI Suggested Messages */}
-
-      <div className="my-8 space-y-4">
-        <div className="space-y-2">
-          <Button
-            type="button"
-            onClick={fetchSuggestedMessages}
-            disabled={isSuggestLoading}
-            className="my-4"
-          >
-            {isSuggestLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              'Suggest Messages'
-            )}
-          </Button>
-
-          <p className="text-sm text-muted-foreground">
-            Click on any message below to select it.
+      <main className="mx-auto w-full max-w-2xl flex-1 space-y-10 px-4 py-12 sm:px-6 md:py-16">
+        {/* Heading */}
+        <div>
+          <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+            Anonymous note
+          </p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            Write to{' '}
+            <span className="inline-block bg-primary px-1.5 pb-0.5 text-primary-foreground">
+              @{username}
+            </span>
+          </h1>
+          <p className="mt-2.5 text-sm text-muted-foreground">
+            Your identity is never attached or stored with this message.
           </p>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Suggested Messages</CardTitle>
-          </CardHeader>
+        {/* Form Card */}
+        <section className="border border-border border-t-4 border-t-primary bg-white p-6 sm:p-7">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            <FieldGroup>
+              <Controller
+                name="content"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <div className="flex items-center justify-between">
+                      <FieldLabel
+                        htmlFor="message-content"
+                        className="text-sm font-semibold text-foreground"
+                      >
+                        Your message
+                      </FieldLabel>
+                      <span
+                        className={`font-mono text-xs tabular-nums ${
+                          messageContent.length > 500
+                            ? 'text-destructive'
+                            : 'text-muted-foreground'
+                        }`}
+                      >
+                        {messageContent.length}/500
+                      </span>
+                    </div>
 
-          <CardContent className="flex flex-col gap-3">
-            {error ? (
-              <p className="text-sm text-destructive">
-                {error.message}
+                    <Textarea
+                      {...field}
+                      id="message-content"
+                      placeholder="Write your anonymous message here..."
+                      className="min-h-36 resize-none bg-background p-3.5 text-sm leading-relaxed"
+                      aria-invalid={fieldState.invalid}
+                    />
+
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+            </FieldGroup>
+
+            <div className="flex items-center justify-end">
+              <Button
+                type="submit"
+                size="lg"
+                disabled={isLoading || !messageContent.trim()}
+                className="h-10 w-full bg-foreground px-6 text-sm font-semibold text-white hover:bg-foreground/90 sm:w-auto"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  'Send message'
+                )}
+              </Button>
+            </div>
+          </form>
+        </section>
+
+        {/* Suggested Messages */}
+        <section className="space-y-4">
+          <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Prompt ideas
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Select a question to drop it into the box above.
               </p>
-            ) : (
-              parseStringMessages(completion).map((message, index) => (
-                <Button
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={fetchSuggestedMessages}
+              disabled={isSuggestLoading}
+              className="w-fit border-foreground/20 bg-white font-medium text-foreground hover:bg-accent"
+            >
+              {isSuggestLoading ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="size-3.5" />
+                  Suggest messages
+                </>
+              )}
+            </Button>
+          </div>
+
+          {error ? (
+            <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              {error.message}
+            </p>
+          ) : suggestedMessages.length > 0 ? (
+            <div className="divide-y divide-border border border-border bg-white">
+              {suggestedMessages.map((message, index) => (
+                <button
                   key={index}
                   type="button"
-                  variant="outline"
-                  className="h-auto min-h-10 whitespace-normal py-3 text-left"
                   onClick={() => handleMessageClick(message)}
+                  className="block w-full px-4 py-3.5 text-left text-sm text-foreground transition-colors hover:bg-accent"
                 >
                   {message}
-                </Button>
-              ))
-            )}
-          </CardContent>
-        </Card>
-        
-      </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="h-11 animate-pulse border border-border bg-white" />
+              <div className="h-11 animate-pulse border border-border bg-white" />
+              <div className="h-11 animate-pulse border border-border bg-white" />
+            </div>
+          )}
+        </section>
 
-      <Separator className="my-6" />
-
-      {/* Create Account */}
-
-      <div className="text-center">
-        <p className="mb-4 text-muted-foreground">
-          Get Your Own Message Board
-        </p>
-
-        <Button >
-          <Link href="/sign-up">
-            Create Your Account
-          </Link>
-        </Button>
-      </div>
-
+        {/* Simple Footer CTA */}
+        <section className="flex flex-col items-start justify-between gap-4 border-t border-border pt-8 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">
+              Want your own feedback page?
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Create a free account and claim your /u/username link.
+            </p>
+          </div>
+          {/* FIX: Use Base UI `render` prop with `nativeButton={false}` instead of nesting <Link> (<a>) inside <Button> (<button>) */}
+          <Button
+            size="sm"
+            nativeButton={false}
+            render={<Link href="/sign-up" />}
+            className="bg-primary font-semibold text-primary-foreground hover:bg-[#e5b712]"
+          >
+            Create your account
+          </Button>
+        </section>
+      </main>
     </div>
   );
 }
-
-
-import { Suspense } from 'react';
 
 export default function SendMessage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
+        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
           Loading profile...
         </div>
       }

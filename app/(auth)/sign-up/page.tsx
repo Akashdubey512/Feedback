@@ -1,235 +1,240 @@
-'use client'
-import { zodResolver } from "@hookform/resolvers/zod"
-import { Field } from "@/components/ui/field"
-import { FieldGroup, FieldLabel,FieldError, FieldDescription} from "@/components/ui/field"
-import { Controller,useForm } from "react-hook-form"
-import { Input } from "@/components/ui/input"
-import * as z from "zod"
-import { useEffect, useState } from "react"
-import { useDebounceValue } from 'usehooks-ts'
-import { toast } from "@/components/ui/toast"
-import { useRouter } from "next/navigation"
-import { signUpSchema } from "@/schemas/signUpSchema"
-import axios,{AxiosError} from 'axios'
-import { ApiResponse } from "@/types/ApiResponse"
-import { Loader2 } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+'use client';
 
+import { useEffect, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import axios, { AxiosError } from 'axios';
+import { Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useDebounceValue } from 'usehooks-ts';
+import * as z from 'zod';
 
-const page = () =>{
-  const [username,setUsername] = useState('')
-  const [usernameMessage,setUsernameMessage]=useState('')
-  const [isCheckingUsername,setIsCheckingUsername] = useState(false)
-  const [isSubmitting,setIsSubmitting] = useState(false)
-  const [debouncedUsername] = useDebounceValue(username,400)
+import { Button } from '@/components/ui/button';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { toast } from '@/components/ui/toast';
+import { signUpSchema } from '@/schemas/signUpSchema';
+import { ApiResponse } from '@/types/ApiResponse';
+
+const SignUpPage = () => {
+  const [username, setUsername] = useState('');
+  const [usernameMessage, setUsernameMessage] = useState('');
+  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [debouncedUsername] = useDebounceValue(username, 400);
   const router = useRouter();
-  const form =useForm<z.infer<typeof signUpSchema>>({
-    resolver:zodResolver(signUpSchema),
-    defaultValues:{
-      username:'',
-      email:'',
-      password:''
-    }
-  })
 
-  useEffect(()=>{
-    const checkUsernameUniqueness= async () =>{
-      if(debouncedUsername){
-        setIsCheckingUsername(true)
-        setUsernameMessage('')
-        try {
-          const response = await axios.get(`/api/check-username-unique?username=${debouncedUsername}`)
-          setUsernameMessage(response.data.message)
-        } catch (error) {
-          const axiosError = error as AxiosError<ApiResponse>;
-          setUsernameMessage(
-            axiosError.response?.data.message??"Error checking username"
-          )
-        }finally{
-          setIsCheckingUsername(false)
-        }
+  const form = useForm<z.infer<typeof signUpSchema>>({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: {
+      username: '',
+      email: '',
+      password: '',
+    },
+  });
+
+  useEffect(() => {
+    const checkUsernameUniqueness = async () => {
+      if (!debouncedUsername) {
+        setUsernameMessage('');
+        return;
       }
-    }
-    checkUsernameUniqueness()
-  },[debouncedUsername])
+      setIsCheckingUsername(true);
+      setUsernameMessage('');
+      try {
+        const response = await axios.get(
+          `/api/check-username-unique?username=${encodeURIComponent(debouncedUsername)}`
+        );
+        setUsernameMessage(response.data.message);
+      } catch (error) {
+        const axiosError = error as AxiosError<ApiResponse>;
+        setUsernameMessage(
+          axiosError.response?.data.message ?? 'Error checking username'
+        );
+      } finally {
+        setIsCheckingUsername(false);
+      }
+    };
+    checkUsernameUniqueness();
+  }, [debouncedUsername]);
 
-  const onSubmit = async(data:z.infer<typeof signUpSchema>)=>{
-    setIsSubmitting(true)
+  const onSubmit = async (data: z.infer<typeof signUpSchema>) => {
+    setIsSubmitting(true);
     try {
-     const response =  await axios.post<ApiResponse>('/api/sign-up',data)
-     toast.add({
-      title:'Success',
-      description:response.data.message,
-      type:"success"
-     })
-     router.replace(`/verify/${username}`)
-     setIsSubmitting(false)
-    } catch (error) {
-      console.error("Error in signup of user",error)
-      const axiosError = error as AxiosError<ApiResponse>;
-      let errorMessage = axiosError.response?.data.message
+      const response = await axios.post<ApiResponse>('/api/sign-up', data);
       toast.add({
-        title:"SignUp failed",
-        description: errorMessage,
-        type:"error"
-      })
-      setIsSubmitting(false)
+        title: 'Account created',
+        description: response.data.message,
+        type: 'success',
+      });
+      router.replace(`/verify/${data.username}`);
+    } catch (error) {
+      console.error('Error in signup of user', error);
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast.add({
+        title: 'Sign up failed',
+        description:
+          axiosError.response?.data.message ?? 'Something went wrong',
+        type: 'error',
+      });
+    } finally {
+      setIsSubmitting(false);
     }
-  }
+  };
 
-return (
-  <div className="flex min-h-screen items-center justify-center bg-gray-800 px-4 py-8">
-    <div className="w-full max-w-md space-y-8 rounded-lg bg-white p-8 shadow-md">
+  const isUsernameAvailable = usernameMessage === 'Username is available';
 
-      {/* Header */}
-      <div className="text-center">
-        <h1 className="mb-6 text-4xl font-extrabold tracking-tight lg:text-5xl">
-          Join True Feedback
-        </h1>
-        <p className="mb-4 text-gray-600">
-          Sign up to start your anonymous adventure
-        </p>
-      </div>
-
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-6"
-      >
-        <FieldGroup>
-
-          {/* Username */}
-          <Controller
-            name="username"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="username">
-                  Username
-                </FieldLabel>
-
-                <Input
-                  {...field}
-                  id="username"
-                  aria-invalid={fieldState.invalid}
-                  onChange={(e) => {
-                    field.onChange(e);
-                    setUsername(e.target.value);
-                  }}
-                />
-
-                {isCheckingUsername && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )}
-
-                {!isCheckingUsername && usernameMessage && (
-                  <p
-                    className={`text-sm ${
-                      usernameMessage === "Username is available"
-                        ? "text-green-500"
-                        : "text-red-500"
-                    }`}
-                  >
-                    {usernameMessage}
-                  </p>
-                )}
-
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-
-          {/* Email */}
-          <Controller
-            name="email"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="email">
-                  Email
-                </FieldLabel>
-
-                <Input
-                  {...field}
-                  id="email"
-                  type="email"
-                  aria-invalid={fieldState.invalid}
-                />
-
-                <FieldDescription>
-                  We will send you a verification code.
-                </FieldDescription>
-
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-
-          {/* Password */}
-          <Controller
-            name="password"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="password">
-                  Password
-                </FieldLabel>
-
-                <Input
-                  {...field}
-                  id="password"
-                  type="password"
-                  placeholder="password"
-                  aria-invalid={fieldState.invalid}
-                />
-
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-
-        </FieldGroup>
-
-        {/* Submit */}
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={isSubmitting}
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <div className="w-full max-w-sm space-y-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Please wait
-            </>
-          ) : (
-            "Sign Up"
-          )}
-        </Button>
-      </form>
+          <span className="flex size-8 items-center justify-center rounded-sm bg-primary text-xs font-extrabold text-primary-foreground">
+            TF
+          </span>
+          <span>True Feedback</span>
+        </Link>
 
-      {/* Sign in */}
-      <div className="mt-4 text-center">
-        <p className="text-sm text-gray-600">
-          Already a member?{" "}
-          <Link
-            href="/sign-in"
-            className="font-medium text-blue-600 hover:text-blue-800"
-          >
-            Sign in
-          </Link>
-        </p>
+        <div className="border border-border border-t-4 border-t-primary bg-white p-7">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Create account
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pick a username to claim your link.
+            </p>
+          </div>
+
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            <FieldGroup>
+              <Controller
+                name="username"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="username">Username</FieldLabel>
+                    <Input
+                      {...field}
+                      id="username"
+                      placeholder="yourname"
+                      className="h-10 bg-background"
+                      aria-invalid={fieldState.invalid}
+                      onChange={(e) => {
+                        field.onChange(e);
+                        setUsername(e.target.value);
+                      }}
+                    />
+
+                    {isCheckingUsername && (
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Loader2 className="size-3.5 animate-spin" />
+                        Checking availability...
+                      </p>
+                    )}
+
+                    {!isCheckingUsername && usernameMessage && (
+                      <p
+                        className={`text-xs font-medium ${
+                          isUsernameAvailable
+                            ? 'text-emerald-700'
+                            : 'text-destructive'
+                        }`}
+                      >
+                        {usernameMessage}
+                      </p>
+                    )}
+
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+
+              <Controller
+                name="email"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="email">Email</FieldLabel>
+                    <Input
+                      {...field}
+                      id="email"
+                      type="email"
+                      placeholder="you@example.com"
+                      className="h-10 bg-background"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <FieldDescription className="text-xs">
+                      We&apos;ll send a 6-digit verification code.
+                    </FieldDescription>
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+
+              <Controller
+                name="password"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="password">Password</FieldLabel>
+                    <Input
+                      {...field}
+                      id="password"
+                      type="password"
+                      placeholder="At least 6 characters"
+                      className="h-10 bg-background"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+            </FieldGroup>
+
+            <Button
+              type="submit"
+              className="h-10 w-full bg-primary font-semibold text-primary-foreground hover:bg-[#e5b712]"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Creating account...
+                </>
+              ) : (
+                'Create account'
+              )}
+            </Button>
+          </form>
+
+          <p className="mt-6 border-t border-border pt-4 text-center text-sm text-muted-foreground">
+            Already registered?{' '}
+            <Link
+              href="/sign-in"
+              className="font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4 hover:bg-accent"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
       </div>
-
     </div>
-  </div>
-);
+  );
+};
 
-
-}
-export default page
+export default SignUpPage;
