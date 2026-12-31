@@ -32,6 +32,30 @@ export const signUpLimiter = new Ratelimit({
     prefix: "ratelimit:sign-up",
 });
 
+export const checkUsernameLimiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(30, "1 m"),
+    prefix: "ratelimit:check-username",
+});
+
+export const resendCodeLimiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(3, "15 m"),
+    prefix: "ratelimit:resend-code",
+});
+
+export const forgotPasswordLimiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(3, "15 m"),
+    prefix: "ratelimit:forgot-password",
+});
+
+export const resetPasswordLimiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(5, "15 m"),
+    prefix: "ratelimit:reset-password",
+});
+
 type HeadersLike =
     | Headers
     | Record<string, string | string[] | undefined>

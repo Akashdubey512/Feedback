@@ -8,16 +8,29 @@ import axios, { AxiosError } from 'axios';
 import {
   Check,
   Copy,
+  Download,
   ExternalLink,
   Loader2,
+  QrCode,
   RefreshCcw,
   Search,
 } from 'lucide-react';
 import { User } from 'next-auth';
 import { useSession } from 'next-auth/react';
+import QRCode from 'qrcode';
 import { z } from 'zod';
 
 import { MessageCard } from '@/components/MessageCard';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -46,6 +59,11 @@ function UserDashboard() {
   const [profileUrl, setProfileUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterMode, setFilterMode] = useState<
+    'newest' | 'oldest' | 'pinned' | 'unread'
+  >('newest');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
 
   const { data: session, status } = useSession();
 
@@ -64,6 +82,41 @@ function UserDashboard() {
     setMessages((prevMessages) =>
       prevMessages.filter((msg) => msg._id.toString() !== messageId)
     );
+  };
+
+  const handleUpdateMessage = (
+    messageId: string,
+    updates: { isRead?: boolean; isPinned?: boolean }
+  ) => {
+    setMessages((prevMessages) =>
+      prevMessages.map((msg) =>
+        msg._id.toString() === messageId ? ({ ...msg, ...updates } as message) : msg
+      )
+    );
+  };
+
+  const handleMarkAllRead = async () => {
+    setIsMarkingAll(true);
+    try {
+      await axios.patch<ApiResponse>('/api/mark-all-read');
+      setMessages((prev) =>
+        prev.map((msg) => ({ ...msg, isRead: true }) as message)
+      );
+      toast.add({
+        title: 'All marked as read',
+        type: 'success',
+      });
+    } catch (error) {
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast.add({
+        title: 'Error',
+        description:
+          axiosError.response?.data.message ?? 'Failed to mark messages read',
+        type: 'error',
+      });
+    } finally {
+      setIsMarkingAll(false);
+    }
   };
 
   // Fetch message acceptance settings
@@ -130,7 +183,11 @@ function UserDashboard() {
   const username = (session?.user as User | undefined)?.username;
   useEffect(() => {
     if (!username) return;
-    setProfileUrl(`${window.location.origin}/u/${username}`);
+    const url = `${window.location.origin}/u/${username}`;
+    setProfileUrl(url);
+    QRCode.toDataURL(url, { width: 280, margin: 2 })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(''));
   }, [username]);
 
   // Handle switch change
@@ -185,11 +242,34 @@ function UserDashboard() {
     }
   };
 
+  const unreadCount = useMemo(
+    () => messages.filter((msg) => !msg.isRead).length,
+    [messages]
+  );
+
   const filteredMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return messages;
-    return messages.filter((msg) => msg.content.toLowerCase().includes(q));
-  }, [messages, searchQuery]);
+    let list = q
+      ? messages.filter((msg) => msg.content.toLowerCase().includes(q))
+      : [...messages];
+
+    if (filterMode === 'pinned') {
+      list = list.filter((msg) => Boolean(msg.isPinned));
+    } else if (filterMode === 'unread') {
+      list = list.filter((msg) => !msg.isRead);
+    }
+
+    list.sort((a, b) => {
+      const pinDiff = Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned));
+      if (pinDiff !== 0) return pinDiff;
+
+      const timeA = new Date(a.creatdAt).getTime();
+      const timeB = new Date(b.creatdAt).getTime();
+      return filterMode === 'oldest' ? timeA - timeB : timeB - timeA;
+    });
+
+    return list;
+  }, [messages, searchQuery, filterMode]);
 
   if (status === 'loading' || !session?.user) {
     return <DashboardSkeleton />;
@@ -213,6 +293,14 @@ function UserDashboard() {
             <span>
               {messages.length} {messages.length === 1 ? 'message' : 'messages'}
             </span>
+            {unreadCount > 0 && (
+              <>
+                {' · '}
+                <span className="font-medium text-foreground">
+                  {unreadCount} unread
+                </span>
+              </>
+            )}
           </p>
         </div>
 
@@ -265,6 +353,56 @@ function UserDashboard() {
                   </>
                 )}
               </Button>
+
+              <AlertDialog>
+                <AlertDialogTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      disabled={!qrDataUrl}
+                      className="h-10 shrink-0 border-foreground/20 bg-white px-3.5 text-foreground hover:bg-muted"
+                      aria-label="Show QR code"
+                    />
+                  }
+                >
+                  <QrCode className="size-4" />
+                  <span className="sm:hidden">QR code</span>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="bg-white">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Share your QR code</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Scan to open your anonymous feedback page at @{username}.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <div className="flex justify-center py-2">
+                    {qrDataUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={qrDataUrl}
+                        alt={`QR code for @${username}`}
+                        className="size-56 border border-border bg-white p-2"
+                      />
+                    )}
+                  </div>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Close</AlertDialogCancel>
+                    <Button
+                      nativeButton={false}
+                      render={
+                        <a
+                          href={qrDataUrl}
+                          download={`${username || 'feedback'}-qr.png`}
+                        />
+                      }
+                      className="bg-primary font-semibold text-primary-foreground hover:bg-[#e5b712]"
+                    >
+                      <Download className="size-4" />
+                      Download PNG
+                    </Button>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           </div>
 
@@ -297,8 +435,8 @@ function UserDashboard() {
             </span>
           </h2>
 
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 sm:w-64 sm:flex-none">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 sm:w-56 sm:flex-none">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="text"
@@ -308,6 +446,37 @@ function UserDashboard() {
                 className="h-9 bg-white pl-8 text-sm"
               />
             </div>
+            <select
+              aria-label="Filter and sort messages"
+              value={filterMode}
+              onChange={(e) =>
+                setFilterMode(
+                  e.target.value as 'newest' | 'oldest' | 'pinned' | 'unread'
+                )
+              }
+              className="h-9 border border-input bg-white px-2.5 text-sm text-foreground outline-none focus:border-ring"
+            >
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="pinned">Pinned</option>
+              <option value="unread">Unread</option>
+            </select>
+            {unreadCount > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleMarkAllRead}
+                disabled={isMarkingAll}
+                className="h-9 border-foreground/20 bg-white px-3 text-foreground hover:bg-muted"
+              >
+                {isMarkingAll ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Check className="size-4" />
+                )}
+                <span>Mark all read</span>
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -337,27 +506,41 @@ function UserDashboard() {
                 key={msg._id.toString()}
                 message={msg}
                 onMessageDelete={handleDeleteMessage}
+                onMessageUpdate={handleUpdateMessage}
               />
             ))}
           </div>
         ) : (
           <div className="border border-dashed border-foreground/20 bg-white px-6 py-14 text-center">
             <h3 className="text-base font-semibold text-foreground">
-              {searchQuery ? 'No matching messages' : 'No messages yet'}
+              {searchQuery
+                ? 'No matching messages'
+                : filterMode === 'pinned'
+                  ? 'No pinned messages'
+                  : filterMode === 'unread'
+                    ? 'All caught up'
+                    : 'No messages yet'}
             </h3>
             <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
               {searchQuery
                 ? 'Try a different keyword or clear the search box.'
-                : 'Share your link with friends or teammates to receive your first anonymous note.'}
+                : filterMode === 'pinned'
+                  ? 'Pin messages you want to keep near the top.'
+                  : filterMode === 'unread'
+                    ? 'No unread messages right now.'
+                    : 'Share your link with friends or teammates to receive your first anonymous note.'}
             </p>
-            {searchQuery ? (
+            {searchQuery || filterMode === 'pinned' || filterMode === 'unread' ? (
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setFilterMode('newest');
+                }}
                 className="mt-5 border-foreground/20 bg-white"
               >
-                Clear search
+                Show all messages
               </Button>
             ) : (
               <Button

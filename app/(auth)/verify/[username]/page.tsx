@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import axios, { AxiosError } from 'axios';
@@ -25,6 +25,42 @@ const VerifyPage = () => {
   const router = useRouter();
   const param = useParams<{ username: string }>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
+
+  const handleResend = async () => {
+    if (cooldown > 0 || isResending) return;
+    setIsResending(true);
+    try {
+      const response = await axios.post<ApiResponse>('/api/resend-code', {
+        username: param.username,
+      });
+      toast.add({
+        title: 'Code sent',
+        description: response.data.message,
+        type: 'success',
+      });
+      setCooldown(60);
+    } catch (error) {
+      const axiosError = error as AxiosError<ApiResponse>;
+      toast.add({
+        title: 'Could not resend code',
+        description:
+          axiosError.response?.data.message ?? 'Please try again later',
+        type: 'error',
+      });
+    } finally {
+      setIsResending(false);
+    }
+  };
 
   const form = useForm<z.infer<typeof verifySchema>>({
     resolver: zodResolver(verifySchema),
@@ -129,7 +165,23 @@ const VerifyPage = () => {
             </Button>
           </form>
 
-          <p className="mt-6 border-t border-border pt-4 text-center text-sm text-muted-foreground">
+          <div className="mt-5 flex items-center justify-between text-xs text-muted-foreground">
+            <span>Didn&apos;t get the code?</span>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={cooldown > 0 || isResending}
+              className="font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-4 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isResending
+                ? 'Sending...'
+                : cooldown > 0
+                  ? `Resend in ${cooldown}s`
+                  : 'Resend code'}
+            </button>
+          </div>
+
+          <p className="mt-5 border-t border-border pt-4 text-center text-sm text-muted-foreground">
             Wrong username?{' '}
             <Link
               href="/sign-up"
