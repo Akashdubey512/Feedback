@@ -1,15 +1,13 @@
 import mongoose from "mongoose";
 
-type ConnectionObject ={
-    isConnected?:Number;
+declare global {
+    var mongooseConnectPromise: Promise<typeof mongoose> | undefined;
 }
 
-const connection :ConnectionObject = {};
-
 export const dbConnect = async (): Promise<void> => {
-
-    if(connection.isConnected){
-        console.log("Already connected to database");
+    // Trust Mongoose's live connection state instead of a module-local flag,
+    // which stays truthy after a disconnect or across HMR/route bundles.
+    if (mongoose.connection.readyState === 1) {
         return;
     }
     const mongoUri = process.env.MONGODB_URI;
@@ -17,17 +15,20 @@ export const dbConnect = async (): Promise<void> => {
         throw new Error("Missing MONGODB_URI environment variable");
     }
 
-    try{
-        const db = await mongoose.connect(mongoUri)
-
-        connection.isConnected = db.connections[0].readyState;
-
-        console.log("database connected");
-
-    }catch(error){
-        console.error("Error connecting to database:", error);
-        throw error;
+    if (!globalThis.mongooseConnectPromise) {
+        globalThis.mongooseConnectPromise = mongoose.connect(mongoUri);
     }
 
-
-}
+    const connectPromise = globalThis.mongooseConnectPromise;
+    try {
+        await connectPromise;
+        console.log("database connected");
+    } catch (error) {
+        console.error("Error connecting to database:", error);
+        throw error;
+    } finally {
+        if (globalThis.mongooseConnectPromise === connectPromise) {
+            globalThis.mongooseConnectPromise = undefined;
+        }
+    }
+};

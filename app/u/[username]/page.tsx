@@ -36,6 +36,30 @@ const parseStringMessages = (messageString: string): string[] => {
 const initialMessageString =
   "What's your favorite movie?||Do you have any pets?||What's your dream job?";
 
+const getSuggestErrorMessage = (error: Error): string => {
+  const raw = error.message?.trim();
+  if (!raw) {
+    return 'Failed to load suggested messages. Please try again.';
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      'message' in parsed &&
+      typeof parsed.message === 'string' &&
+      parsed.message.trim()
+    ) {
+      return parsed.message.trim();
+    }
+  } catch {
+    // Not JSON — fall back to the raw message text.
+  }
+
+  return raw;
+};
+
 function SendMessageContent() {
   const params = useParams();
   const username = Array.isArray(params.username)
@@ -245,11 +269,16 @@ function SendMessageContent() {
             </Button>
           </div>
 
-          {error ? (
-            <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-              {error.message}
+          {error && (
+            <p
+              role="alert"
+              className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
+              {getSuggestErrorMessage(error)}
             </p>
-          ) : suggestedMessages.length > 0 ? (
+          )}
+
+          {suggestedMessages.length > 0 ? (
             <div className="divide-y divide-border border border-border bg-white">
               {suggestedMessages.map((message, index) => (
                 <button
@@ -262,13 +291,13 @@ function SendMessageContent() {
                 </button>
               ))}
             </div>
-          ) : (
+          ) : !error ? (
             <div className="space-y-2">
               <div className="h-11 animate-pulse border border-border bg-white" />
               <div className="h-11 animate-pulse border border-border bg-white" />
               <div className="h-11 animate-pulse border border-border bg-white" />
             </div>
-          )}
+          ) : null}
         </section>
 
         {/* Simple Footer CTA */}

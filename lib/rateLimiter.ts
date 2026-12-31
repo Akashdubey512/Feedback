@@ -79,12 +79,34 @@ interface RateLimitOptions {
 export interface RateLimitCheckResult {
     allowed: boolean;
     errorMessage?: string;
+    retryAfterSeconds?: number;
     response: Response | null;
 }
 
 /**
- * Shared rate-limit check that attaches standard Retry-After and X-RateLimit-* headers
- * and handles Redis outages cleanly instead of crashing the route handler.
+ * Formats a retry duration in seconds into a concise human-readable string
+ * (e.g. "45 seconds", "2 minutes", "1 minute 15 seconds").
+ */
+function formatRetryAfter(totalSeconds: number): string {
+    if (totalSeconds < 60) {
+        return `${totalSeconds} ${totalSeconds === 1 ? "second" : "seconds"}`;
+    }
+
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const minuteLabel = `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+
+    if (seconds === 0) {
+        return minuteLabel;
+    }
+
+    const secondLabel = `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+    return `${minuteLabel} ${secondLabel}`;
+}
+
+/**
+ * Shared rate-limit check that attaches standard Retry-After and X-RateLimit-* headers,
+ * returns a human-readable retry window, and handles Redis outages cleanly.
  */
 export async function checkRateLimit(
     limiter: Ratelimit,
@@ -103,15 +125,18 @@ export async function checkRateLimit(
             1,
             Math.ceil((reset - Date.now()) / 1000)
         );
-        const message = "Too many requests. Try again later.";
+        const retryIn = formatRetryAfter(retryAfterSeconds);
+        const message = `Too many requests. Please try again in ${retryIn}.`;
 
         return {
             allowed: false,
             errorMessage: message,
+            retryAfterSeconds,
             response: Response.json(
                 {
                     success: false,
                     message,
+                    retryAfterSeconds,
                 },
                 {
                     status: 429,
